@@ -1,0 +1,14 @@
+services:
+  kimai-mcp:
+    build: .
+    image: kimai-mcp:local
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${MCP_PUBLISH:-127.0.0.1:8000}:8000"
+    environment:
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

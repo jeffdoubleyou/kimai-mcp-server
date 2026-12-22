@@ -1,0 +1,8 @@
+.env
+.env.*
+.venv
+.git
+.specify
+.github
+specs
+__pycache__

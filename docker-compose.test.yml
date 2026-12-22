@@ -1,0 +1,42 @@
+# Disposable Kimai for write-path integration tests:
+#   docker compose -f docker-compose.test.yml up -d --wait
+#   tests/integration/bootstrap.sh     # creates an API token -> .env.test (git-ignored)
+#   uv run pytest -m integration
+services:
+  db:
+    image: mysql:8.3
+    environment:
+      MYSQL_DATABASE: kimai
+      MYSQL_USER: kimai
+      MYSQL_PASSWORD: kimai
+      MYSQL_ROOT_PASSWORD: kimai
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -ukimai -pkimai"]
+      interval: 5s
+      retries: 30
+  kimai:
+    image: kimai/kimai2:apache
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["127.0.0.1:18001:8001"]
+    environment:
+      ADMINMAIL: admin@test.local
+      ADMINPASS: testtest-12345
+      DATABASE_URL: mysql://kimai:kimai@db/kimai?charset=utf8mb4&serverVersion=8.3.0
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -s -o /dev/null -w %{http_code} http://localhost:8001/api/ping | grep -qE "200|401"']
+      interval: 5s
+      retries: 60
+
+  # Runs the integration tests on the compose network (host port-forwarding not required):
+  #   docker compose -f docker-compose.test.yml run --rm runner
+  runner:
+    profiles: ["runner"]
+    build: {context: ., target: test}
+    depends_on:
+      kimai: {condition: service_healthy}
+    environment:
+      KIMAI_BASE_URL: http://kimai:8001
+      READ_ONLY: "false"
+    env_file: [{path: .env.test, required: false}]
+    command: ["pytest", "-m", "integration", "-v"]
